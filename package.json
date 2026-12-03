@@ -1,0 +1,14 @@
+{
+  "name": "serverless-online-examination-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tailwind CSS v4 build tooling for the Serverless Online Examination and Result Processing System frontend",
+  "scripts": {
+    "css:build": "tailwindcss -i ./frontend/css/input.css -o ./frontend/css/output.css --minify",
+    "css:watch": "tailwindcss -i ./frontend/css/input.css -o ./frontend/css/output.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.0.0",
+    "tailwindcss": "^4.0.0"
+  }
+}

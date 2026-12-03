@@ -1,0 +1,470 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Serverless Online Examination and Result Processing System
+  Three-tier AWS architecture: S3+CloudFront, API Gateway+Python Lambda, DynamoDB, Cognito, SES, CloudWatch.
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+  SesSenderEmail:
+    Type: String
+    Default: noreply@example.com
+    Description: Verified Amazon SES sender email address
+  FrontendOrigin:
+    Type: String
+    Default: '*'
+    Description: CloudFront HTTPS origin for CORS (set to https://<domain> in production)
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 15
+    MemorySize: 256
+    CodeUri: ../
+    Environment:
+      Variables:
+        ENVIRONMENT: !Ref Environment
+        USERS_TABLE: !Ref UsersTable
+        EXAMS_TABLE: !Ref ExamsTable
+        QUESTIONS_TABLE: !Ref QuestionsTable
+        ATTEMPTS_TABLE: !Ref AttemptsTable
+        RESULTS_TABLE: !Ref ResultsTable
+        AUDIT_LOGS_TABLE: !Ref AuditLogsTable
+        SES_SENDER_EMAIL: !Ref SesSenderEmail
+        FRONTEND_ORIGIN: !Ref FrontendOrigin
+
+Resources:
+  # =========================================================================
+  # 1. AMAZON COGNITO (User Pool, App Client, Groups)
+  # =========================================================================
+  ExamUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub ExamSystem-Users-${Environment}
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+      Schema:
+        - Name: email
+          Required: true
+          Mutable: true
+        - Name: name
+          Required: true
+          Mutable: true
+        - Name: requestedRole
+          AttributeDataType: String
+          Mutable: false
+      LambdaConfig:
+        PostConfirmation: !GetAtt PostConfirmationFunction.Arn
+
+  ExamUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub ExamSystem-WebClient-${Environment}
+      UserPoolId: !Ref ExamUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+
+  AdminGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: Admin
+      UserPoolId: !Ref ExamUserPool
+      Precedence: 1
+
+  TeacherGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: Teacher
+      UserPoolId: !Ref ExamUserPool
+      Precedence: 2
+
+  StudentGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: Student
+      UserPoolId: !Ref ExamUserPool
+      Precedence: 3
+
+  PostConfirmationInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref PostConfirmationFunction
+      Principal: cognito-idp.amazonaws.com
+      SourceArn: !GetAtt ExamUserPool.Arn
+
+  # =========================================================================
+  # 2. AMAZON DYNAMODB TABLES
+  # =========================================================================
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub ExamSystem-Users-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: userId, AttributeType: S }
+        - { AttributeName: role, AttributeType: S }
+        - { AttributeName: createdAt, AttributeType: S }
+        - { AttributeName: email, AttributeType: S }
+      KeySchema:
+        - { AttributeName: userId, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: RoleStatusIndex
+          KeySchema:
+            - { AttributeName: role, KeyType: HASH }
+            - { AttributeName: createdAt, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+        - IndexName: EmailIndex
+          KeySchema:
+            - { AttributeName: email, KeyType: HASH }
+          Projection: { ProjectionType: ALL }
+
+  ExamsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub ExamSystem-Exams-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: examId, AttributeType: S }
+        - { AttributeName: teacherId, AttributeType: S }
+        - { AttributeName: createdAt, AttributeType: S }
+        - { AttributeName: status, AttributeType: S }
+        - { AttributeName: startTime, AttributeType: S }
+      KeySchema:
+        - { AttributeName: examId, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: TeacherExamsIndex
+          KeySchema:
+            - { AttributeName: teacherId, KeyType: HASH }
+            - { AttributeName: createdAt, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+        - IndexName: StatusScheduleIndex
+          KeySchema:
+            - { AttributeName: status, KeyType: HASH }
+            - { AttributeName: startTime, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+
+  QuestionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub ExamSystem-Questions-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: examId, AttributeType: S }
+        - { AttributeName: questionId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: examId, KeyType: HASH }
+        - { AttributeName: questionId, KeyType: RANGE }
+
+  AttemptsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub ExamSystem-Attempts-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: attemptId, AttributeType: S }
+        - { AttributeName: studentId, AttributeType: S }
+        - { AttributeName: examId, AttributeType: S }
+        - { AttributeName: startedAt, AttributeType: S }
+      KeySchema:
+        - { AttributeName: attemptId, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: StudentAttemptsIndex
+          KeySchema:
+            - { AttributeName: studentId, KeyType: HASH }
+            - { AttributeName: startedAt, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+        - IndexName: ExamAttemptsIndex
+          KeySchema:
+            - { AttributeName: examId, KeyType: HASH }
+            - { AttributeName: startedAt, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+
+  ResultsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub ExamSystem-Results-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: resultId, AttributeType: S }
+        - { AttributeName: attemptId, AttributeType: S }
+        - { AttributeName: studentId, AttributeType: S }
+        - { AttributeName: evaluatedAt, AttributeType: S }
+        - { AttributeName: examId, AttributeType: S }
+        - { AttributeName: obtainedMarks, AttributeType: N }
+      KeySchema:
+        - { AttributeName: resultId, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: AttemptResultIndex
+          KeySchema:
+            - { AttributeName: attemptId, KeyType: HASH }
+          Projection: { ProjectionType: ALL }
+        - IndexName: StudentResultsIndex
+          KeySchema:
+            - { AttributeName: studentId, KeyType: HASH }
+            - { AttributeName: evaluatedAt, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+        - IndexName: ExamResultsIndex
+          KeySchema:
+            - { AttributeName: examId, KeyType: HASH }
+            - { AttributeName: obtainedMarks, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+
+  AuditLogsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub ExamSystem-AuditLogs-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: entityType, AttributeType: S }
+        - { AttributeName: timestampLogId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: entityType, KeyType: HASH }
+        - { AttributeName: timestampLogId, KeyType: RANGE }
+
+  # =========================================================================
+  # 3. API GATEWAY WITH COGNITO AUTHORIZER
+  # =========================================================================
+  ExamApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: !Sub ExamSystem-API-${Environment}
+      StageName: !Ref Environment
+      Cors:
+        AllowMethods: "'GET,POST,PUT,DELETE,OPTIONS'"
+        AllowHeaders: "'Content-Type,Authorization'"
+        AllowOrigin: !Sub "'${FrontendOrigin}'"
+      Auth:
+        DefaultAuthorizer: CognitoAuthorizer
+        AddDefaultAuthorizerToCorsPreflight: false
+        Authorizers:
+          CognitoAuthorizer:
+            UserPoolArn: !GetAtt ExamUserPool.Arn
+
+  # =========================================================================
+  # 4. PYTHON LAMBDA FUNCTIONS (LEAST-PRIVILEGE IAM)
+  # =========================================================================
+  PostConfirmationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: backend.auth.handler.post_confirmation_trigger
+      Policies:
+        - DynamoDBWritePolicy: { TableName: !Ref UsersTable }
+        - DynamoDBWritePolicy: { TableName: !Ref AuditLogsTable }
+        - Statement:
+            - Effect: Allow
+              Action: [cognito-idp:AdminAddUserToGroup]
+              Resource: !Sub arn:aws:cognito-idp:${AWS::Region}:${AWS::AccountId}:userpool/*
+
+  AuthFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: backend.auth.handler.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref UsersTable }
+        - DynamoDBWritePolicy: { TableName: !Ref AuditLogsTable }
+      Events:
+        GetMe: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /users/me, Method: GET } }
+        UpdateProfile: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /users/profile, Method: PUT } }
+
+  AdminFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: backend.admin.handler.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref UsersTable }
+        - DynamoDBReadPolicy: { TableName: !Ref ExamsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref AuditLogsTable }
+      Events:
+        ListUsers: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /admin/users, Method: GET } }
+        ApproveTeacher: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /admin/teachers/{userId}/approval, Method: PUT } }
+        UpdateUserStatus: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /admin/users/{userId}/status, Method: PUT } }
+        AuditLogs: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /admin/audit-logs, Method: GET } }
+        Overview: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /admin/overview, Method: GET } }
+
+  ExamsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: backend.exams.handler.lambda_handler
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref UsersTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref ExamsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref QuestionsTable }
+        - DynamoDBReadPolicy: { TableName: !Ref AttemptsTable }
+        - DynamoDBWritePolicy: { TableName: !Ref AuditLogsTable }
+      Events:
+        CreateExam: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /exams, Method: POST } }
+        ListExams: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /exams, Method: GET } }
+        GetExam: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /exams/{examId}, Method: GET } }
+        UpdateExam: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /exams/{examId}, Method: PUT } }
+        DeleteExam: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /exams/{examId}, Method: DELETE } }
+
+  QuestionsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: backend.questions.handler.lambda_handler
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref UsersTable }
+        - DynamoDBReadPolicy: { TableName: !Ref ExamsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref QuestionsTable }
+        - DynamoDBWritePolicy: { TableName: !Ref AuditLogsTable }
+      Events:
+        CreateQ: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /exams/{examId}/questions, Method: POST } }
+        ListQ: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /exams/{examId}/questions, Method: GET } }
+        UpdateQ: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /questions/{questionId}, Method: PUT } }
+        DeleteQ: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /questions/{questionId}, Method: DELETE } }
+
+  AttemptsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: backend.attempts.handler.lambda_handler
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref UsersTable }
+        - DynamoDBReadPolicy: { TableName: !Ref ExamsTable }
+        - DynamoDBReadPolicy: { TableName: !Ref QuestionsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref AttemptsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref ResultsTable }
+        - DynamoDBWritePolicy: { TableName: !Ref AuditLogsTable }
+        - Statement:
+            - Effect: Allow
+              Action: [ses:SendEmail, ses:SendRawEmail]
+              Resource: '*'
+      Events:
+        StartAttempt: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /attempts/start, Method: POST } }
+        GetAttempt: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /attempts/{attemptId}, Method: GET } }
+        SaveAnswers: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /attempts/{attemptId}/answers, Method: PUT } }
+        SubmitAttempt: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /attempts/{attemptId}/submit, Method: POST } }
+
+  ResultsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: backend.results.handler.lambda_handler
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref UsersTable }
+        - DynamoDBReadPolicy: { TableName: !Ref ExamsTable }
+        - DynamoDBReadPolicy: { TableName: !Ref ResultsTable }
+      Events:
+        ListResults: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /results, Method: GET } }
+        GetResult: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /results/{resultId}, Method: GET } }
+        GetExamResults: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /exams/{examId}/results, Method: GET } }
+        DownloadReport: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /results/{resultId}/report, Method: GET } }
+
+  AnalyticsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: backend.analytics.handler.lambda_handler
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref UsersTable }
+        - DynamoDBReadPolicy: { TableName: !Ref ExamsTable }
+        - DynamoDBReadPolicy: { TableName: !Ref QuestionsTable }
+        - DynamoDBReadPolicy: { TableName: !Ref ResultsTable }
+      Events:
+        TeacherAnalytics: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /analytics/teacher, Method: GET } }
+        ExamAnalytics: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /analytics/exams/{examId}, Method: GET } }
+
+  # =========================================================================
+  # 5. S3 + CLOUDFRONT STATIC FRONTEND HOSTING
+  # =========================================================================
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub exam-system-frontend-${Environment}-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  FrontendOAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub ExamSystem-OAC-${Environment}
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  FrontendDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        Origins:
+          - Id: S3FrontendOrigin
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt FrontendOAC.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: S3FrontendOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          ForwardedValues:
+            QueryString: false
+        PriceClass: PriceClass_100
+
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub ${FrontendBucket.Arn}/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}
+
+  # =========================================================================
+  # 6. CLOUDWATCH MONITORING
+  # =========================================================================
+  AttemptsErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ExamSystem-AttemptsErrors-${Environment}
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref AttemptsFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+
+Outputs:
+  ApiBaseUrl:
+    Description: API Gateway REST API base URL
+    Value: !Sub https://${ExamApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}
+  CognitoUserPoolId:
+    Description: Cognito User Pool ID
+    Value: !Ref ExamUserPool
+  CognitoAppClientId:
+    Description: Cognito App Client ID
+    Value: !Ref ExamUserPoolClient
+  FrontendBucketName:
+    Description: S3 Bucket for static frontend assets
+    Value: !Ref FrontendBucket
+  CloudFrontDomainName:
+    Description: CloudFront HTTPS distribution domain
+    Value: !GetAtt FrontendDistribution.DomainName

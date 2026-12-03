@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8.3.0
+moto[dynamodb,ses,cognitoidp]>=5.0.0
+requests>=2.32.0
