@@ -1,6 +1,20 @@
 # Database Schema & Access Patterns (Amazon DynamoDB)
 
-> **Implementation Status:** Schema and access patterns are finalized in Phase 1. Tables will be provisioned via AWS SAM (`infrastructure/template.yaml`) in Phase 7.
+> **Implementation Status:** Schema and access patterns are finalized and provisioned in `infrastructure/template.yaml` (and verified via `moto` in `tests/`).
+
+## 0. Entity-Relationship Diagram (ERD)
+
+```mermaid
+erDiagram
+    USERS ||--o{ EXAMS : "creates (teacherId)"
+    USERS ||--o{ ATTEMPTS : "starts (studentId)"
+    USERS ||--o{ RESULTS : "earns (studentId)"
+    USERS ||--o{ AUDIT_LOGS : "performs (actorId)"
+    EXAMS ||--|{ QUESTIONS : "contains (examId)"
+    EXAMS ||--o{ ATTEMPTS : "has (examId)"
+    EXAMS ||--o{ RESULTS : "summarizes (examId)"
+    ATTEMPTS ||--o| RESULTS : "evaluates to (attemptId)"
+```
 
 ## 1. Access Patterns Analysis
 

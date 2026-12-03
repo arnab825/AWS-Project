@@ -1,8 +1,22 @@
 # System Architecture
 
-> **Implementation Status:** Architecture is finalized in Phase 1. Cloud resources and Lambda handlers are scheduled for implementation in Phases 3–7.
+> **Implementation Status:** All three architectural tiers, Python Lambda handlers, frontend modules, and `infrastructure/template.yaml` are implemented and verified locally.
 
-## 1. Three-Tier Serverless Architecture
+## 1. Technology Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | HTML5, Tailwind CSS v4 (`@tailwindcss/cli`), Vanilla JavaScript (ES6+ modules), Fetch API, Lucide Icons |
+| **Backend** | Python 3.12, AWS Lambda, Boto3, JSON REST APIs |
+| **Database** | Amazon DynamoDB (6 tables with GSIs, conditional writes) |
+| **Authentication** | Amazon Cognito User Pool & Groups (`Admin`, `Teacher`, `Student`), API Gateway Cognito Authorizer |
+| **Hosting & CDN** | Amazon S3 (private bucket), Amazon CloudFront (HTTPS via OAC) |
+| **Notifications & Ops** | Amazon SES, Amazon CloudWatch Logs & Alarms, AWS IAM, AWS SAM |
+| **Testing** | `pytest`, `moto` (DynamoDB mocking), `ThreadPoolExecutor` load benchmark |
+
+---
+
+## 2. Three-Tier Serverless Architecture
 
 The platform follows a strict **three-tier serverless architecture** on AWS:
 
@@ -100,7 +114,103 @@ sequenceDiagram
 
 ---
 
-## 5. Deadline Enforcement Note
+## 6. UML Class Diagram
+
+```mermaid
+classDiagram
+    class User {
+        +String userId
+        +String fullName
+        +String email
+        +String role
+        +String status
+        +String department
+    }
+    class Exam {
+        +String examId
+        +String teacherId
+        +String title
+        +Number duration
+        +Number totalMarks
+        +Number passingMarks
+        +Boolean negativeMarking
+        +Boolean randomizeQuestions
+        +String status
+    }
+    class Question {
+        +String examId
+        +String questionId
+        +String questionText
+        +List options
+        +String correctAnswer
+        +Number marks
+        +Number negativeMarks
+        +String difficulty
+    }
+    class Attempt {
+        +String attemptId
+        +String examId
+        +String studentId
+        +List questionOrder
+        +Map answers
+        +String startedAt
+        +String expiresAt
+        +String status
+    }
+    class Result {
+        +String resultId
+        +String attemptId
+        +String examId
+        +String studentId
+        +Number obtainedMarks
+        +Number totalMarks
+        +Number percentage
+        +String resultStatus
+    }
+    class AuditLog {
+        +String entityType
+        +String timestampLogId
+        +String actorId
+        +String action
+        +String targetId
+    }
+
+    User "1" --> "0..*" Exam : creates (Teacher)
+    Exam "1" *-- "1..*" Question : contains
+    User "1" --> "0..*" Attempt : takes (Student)
+    Exam "1" --> "0..*" Attempt : has
+    Attempt "1" --> "0..1" Result : produces
+    User "1" --> "0..*" AuditLog : triggers
+```
+
+---
+
+## 7. UML State Diagrams
+
+### Attempt Lifecycle
+```mermaid
+stateDiagram-v2
+    [*] --> IN_PROGRESS : POST /attempts/start
+    IN_PROGRESS --> IN_PROGRESS : PUT /attempts/{id}/answers
+    IN_PROGRESS --> SUBMITTED : POST /attempts/{id}/submit (before expiresAt)
+    IN_PROGRESS --> EXPIRED : Server deadline passed (expiresAt < now)
+    SUBMITTED --> EVALUATED : Server evaluation + Result persisted
+    EVALUATED --> [*]
+```
+
+### Teacher Account Approval Lifecycle
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING_APPROVAL : Cognito PostConfirmation (TEACHER)
+    PENDING_APPROVAL --> ACTIVE : Admin Approves
+    PENDING_APPROVAL --> REJECTED : Admin Rejects
+    ACTIVE --> DEACTIVATED : Admin Deactivates
+    DEACTIVATED --> ACTIVE : Admin Reactivates
+```
+
+---
+
+## 8. Deadline Enforcement Note
 
 - **Submission-Time Enforcement:** Every answer-save and submit request checks `current_utc_time <= attempt.expiresAt` (with a small configurable grace window only if explicitly configured, default `0s` server-authoritative). Attempts submitted after `expiresAt` are rejected or finalized as expired according to server rules, and client timers never override server timestamps.
 - **Background Finalization:** EventBridge Scheduler for unattended/abandoned attempt finalization is an optional enhancement; unless deployed in Phase 7, expiry enforcement is performed authoritatively at answer-save, resume, and submission time.
