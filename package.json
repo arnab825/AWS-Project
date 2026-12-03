@@ -5,7 +5,8 @@
   "description": "Tailwind CSS v4 build tooling for the Serverless Online Examination and Result Processing System frontend",
   "scripts": {
     "css:build": "tailwindcss -i ./frontend/css/input.css -o ./frontend/css/output.css --minify",
-    "css:watch": "tailwindcss -i ./frontend/css/input.css -o ./frontend/css/output.css --watch"
+    "css:watch": "tailwindcss -i ./frontend/css/input.css -o ./frontend/css/output.css --watch",
+    "preview": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start_frontend.ps1"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.0.0",
