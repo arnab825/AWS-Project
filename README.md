@@ -153,6 +153,7 @@ All mandatory documentation is located in [`docs/`](./docs/README.md):
 - [Security Architecture](./docs/SECURITY.md)
 - [Testing Strategy & Results](./docs/TESTING.md)
 - [Deployment Guide](./docs/DEPLOYMENT.md)
+- [AWS Account Setup & Cost Control](./docs/AWS_SETUP_AND_COST_CONTROL.md)
 - [Team Responsibilities](./docs/TEAM_RESPONSIBILITIES.md)
 - [Project Report](./docs/PROJECT_REPORT.md)
 - [Changelog](./docs/CHANGELOG.md)
