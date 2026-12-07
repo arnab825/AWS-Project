@@ -1,0 +1,117 @@
+# Local Testing & AWS Deployment Guide
+
+Step-by-step instructions to verify **ExamPulse** on `localhost` and deploy the full serverless stack to AWS.
+
+---
+
+## 1. Prerequisites & CLI Setup (Windows)
+
+1. **Install AWS CLI v2 and AWS SAM CLI** (run in PowerShell):
+   ```powershell
+   winget install --id Amazon.AWSCLI --exact
+   winget install --id Amazon.SAM-CLI --exact
+   ```
+2. **Reload `PATH`** in your current PowerShell terminal (or restart your editor completely):
+   ```powershell
+   $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path","User")
+   ```
+3. **Verify installations:**
+   ```powershell
+   aws --version
+   sam --version
+   ```
+4. **Configure AWS credentials** (using an IAM user's Access Key, not the root user):
+   ```powershell
+   aws configure
+   ```
+   - **AWS Access Key ID:** `<your IAM access key (starts with AKIA...)>`
+   - **AWS Secret Access Key:** `<your IAM secret key>`
+   - **Default region name:** `ap-south-1`
+   - **Default output format:** `json`
+   - **Configure AWS skills and the AWS MCP server...:** `n`
+5. **Verify your AWS connection:**
+   ```powershell
+   aws sts get-caller-identity
+   ```
+
+---
+
+## 2. Check & Test on Localhost (Before AWS Deployment)
+
+1. **Set up Python & run backend tests** (uses `moto` mocked DynamoDB):
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   pip install -r requirements-dev.txt
+   .\.venv\Scripts\python.exe -m pytest -v
+   ```
+   *(Optional 75-user load benchmark: `.\.venv\Scripts\python.exe tests/load/load_test.py --users 75`)*
+
+2. **Build Tailwind CSS & preview the frontend:**
+   ```powershell
+   npm install
+   npm run css:build
+   npm run preview
+   ```
+   Open **`http://localhost:8080`** in your browser.
+   > **Note:** Until the AWS backend is deployed and `frontend/js/config.js` is filled in, the login page will display a banner reminding you to configure AWS.
+
+---
+
+## 3. Deploy the Whole Project to AWS
+
+1. **Validate, build, and deploy the SAM stack:**
+   ```powershell
+   sam validate -t infrastructure/template.yaml
+   sam build -t infrastructure/template.yaml
+   sam deploy --guided --stack-name exam-system-dev
+   ```
+   During `--guided`:
+   - **Stack Name:** `exam-system-dev`
+   - **AWS Region:** `ap-south-1`
+   - **Environment:** `dev`
+   - **SesSenderEmail:** `<your email address for result notifications>`
+   - **FrontendOrigin:** `*` (allows testing from `http://localhost:8080` before locking down CORS to your CloudFront URL)
+
+   This automatically provisions:
+   - **6 DynamoDB tables** (`ExamSystem-Users-dev`, `Exams`, `Questions`, `Attempts`, `Results`, `AuditLogs`) in `PAY_PER_REQUEST` (On-demand) mode with all GSIs
+   - **Amazon Cognito** User Pool, App Client, and `Admin` / `Teacher` / `Student` groups
+   - **AWS Lambda** functions & **API Gateway** REST API
+   - **Amazon S3** bucket & **CloudFront** distribution
+
+2. **Connect `frontend/js/config.js` using the SAM Outputs:**
+   ```javascript
+   export const CONFIG = {
+     APP_NAME: "ExamPulse",
+     AWS_REGION: "ap-south-1",
+     COGNITO_APP_CLIENT_ID: "<CognitoAppClientId from SAM outputs>",
+     API_BASE_URL: "<ApiBaseUrl from SAM outputs>",
+   };
+   ```
+
+3. **Test end-to-end on localhost:**
+   Run `npm run preview` and open `http://localhost:8080` to test registration, email verification, login, exams, and live DynamoDB persistence.
+
+4. **Verify your sender email in Amazon SES:**
+   Open the **Amazon SES** console in `ap-south-1` and verify your `SesSenderEmail` address so result notification emails can be sent.
+
+5. **Deploy the frontend to S3 & CloudFront:**
+   Find your CloudFront Distribution ID (matching `CloudFrontDomainName` from the SAM outputs):
+   ```powershell
+   aws cloudfront list-distributions --query "DistributionList.Items[?DomainName=='<CloudFrontDomainName>'].Id" --output text
+   ```
+   Then run:
+   ```powershell
+   .\scripts\deploy_frontend.ps1 -BucketName "<FrontendBucketName>" -DistributionId "<CloudFrontDistributionId>"
+   ```
+   Your live app will be available at `https://<CloudFrontDomainName>`.
+
+---
+
+## 4. Create Your First Admin Account
+
+1. Register a normal account through the UI and verify its email.
+2. In the **AWS DynamoDB Console**, open `ExamSystem-Users-dev`, find your user's `userId`, and update:
+   - `role` → `"ADMIN"`
+   - `status` → `"ACTIVE"`
+3. Optionally add the user to the `Admin` group in the **Amazon Cognito** User Pool.
