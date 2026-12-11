@@ -290,8 +290,8 @@ Resources:
         - DynamoDBCrudPolicy: { TableName: !Ref AuditLogsTable }
       Events:
         ListUsers: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /admin/users, Method: GET } }
-        ApproveTeacher: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /admin/teachers/{userId}/approval, Method: PUT } }
-        UpdateUserStatus: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /admin/users/{userId}/status, Method: PUT } }
+        ApproveTeacher: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/admin/teachers/{userId}/approval", Method: PUT } }
+        UpdateUserStatus: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/admin/users/{userId}/status", Method: PUT } }
         AuditLogs: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /admin/audit-logs, Method: GET } }
         Overview: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /admin/overview, Method: GET } }
 
@@ -308,9 +308,9 @@ Resources:
       Events:
         CreateExam: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /exams, Method: POST } }
         ListExams: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /exams, Method: GET } }
-        GetExam: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /exams/{examId}, Method: GET } }
-        UpdateExam: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /exams/{examId}, Method: PUT } }
-        DeleteExam: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /exams/{examId}, Method: DELETE } }
+        GetExam: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/exams/{examId}", Method: GET } }
+        UpdateExam: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/exams/{examId}", Method: PUT } }
+        DeleteExam: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/exams/{examId}", Method: DELETE } }
 
   QuestionsFunction:
     Type: AWS::Serverless::Function
@@ -322,10 +322,10 @@ Resources:
         - DynamoDBCrudPolicy: { TableName: !Ref QuestionsTable }
         - DynamoDBWritePolicy: { TableName: !Ref AuditLogsTable }
       Events:
-        CreateQ: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /exams/{examId}/questions, Method: POST } }
-        ListQ: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /exams/{examId}/questions, Method: GET } }
-        UpdateQ: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /questions/{questionId}, Method: PUT } }
-        DeleteQ: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /questions/{questionId}, Method: DELETE } }
+        CreateQ: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/exams/{examId}/questions", Method: POST } }
+        ListQ: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/exams/{examId}/questions", Method: GET } }
+        UpdateQ: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/questions/{questionId}", Method: PUT } }
+        DeleteQ: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/questions/{questionId}", Method: DELETE } }
 
   AttemptsFunction:
     Type: AWS::Serverless::Function
@@ -344,9 +344,9 @@ Resources:
               Resource: '*'
       Events:
         StartAttempt: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /attempts/start, Method: POST } }
-        GetAttempt: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /attempts/{attemptId}, Method: GET } }
-        SaveAnswers: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /attempts/{attemptId}/answers, Method: PUT } }
-        SubmitAttempt: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /attempts/{attemptId}/submit, Method: POST } }
+        GetAttempt: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/attempts/{attemptId}", Method: GET } }
+        SaveAnswers: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/attempts/{attemptId}/answers", Method: PUT } }
+        SubmitAttempt: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/attempts/{attemptId}/submit", Method: POST } }
 
   ResultsFunction:
     Type: AWS::Serverless::Function
@@ -358,9 +358,9 @@ Resources:
         - DynamoDBReadPolicy: { TableName: !Ref ResultsTable }
       Events:
         ListResults: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /results, Method: GET } }
-        GetResult: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /results/{resultId}, Method: GET } }
-        GetExamResults: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /exams/{examId}/results, Method: GET } }
-        DownloadReport: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /results/{resultId}/report, Method: GET } }
+        GetResult: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/results/{resultId}", Method: GET } }
+        GetExamResults: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/exams/{examId}/results", Method: GET } }
+        DownloadReport: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/results/{resultId}/report", Method: GET } }
 
   AnalyticsFunction:
     Type: AWS::Serverless::Function
@@ -373,7 +373,7 @@ Resources:
         - DynamoDBReadPolicy: { TableName: !Ref ResultsTable }
       Events:
         TeacherAnalytics: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /analytics/teacher, Method: GET } }
-        ExamAnalytics: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /analytics/exams/{examId}, Method: GET } }
+        ExamAnalytics: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/analytics/exams/{examId}", Method: GET } }
 
   # =========================================================================
   # 5. S3 + CLOUDFRONT STATIC FRONTEND HOSTING
@@ -388,51 +388,52 @@ Resources:
         IgnorePublicAcls: true
         RestrictPublicBuckets: true
 
-  FrontendOAC:
-    Type: AWS::CloudFront::OriginAccessControl
-    Properties:
-      OriginAccessControlConfig:
-        Name: !Sub ExamSystem-OAC-${Environment}
-        OriginAccessControlOriginType: s3
-        SigningBehavior: always
-        SigningProtocol: sigv4
-
-  FrontendDistribution:
-    Type: AWS::CloudFront::Distribution
-    Properties:
-      DistributionConfig:
-        Enabled: true
-        DefaultRootObject: index.html
-        Origins:
-          - Id: S3FrontendOrigin
-            DomainName: !GetAtt FrontendBucket.RegionalDomainName
-            OriginAccessControlId: !GetAtt FrontendOAC.Id
-            S3OriginConfig:
-              OriginAccessIdentity: ''
-        DefaultCacheBehavior:
-          TargetOriginId: S3FrontendOrigin
-          ViewerProtocolPolicy: redirect-to-https
-          AllowedMethods: [GET, HEAD, OPTIONS]
-          CachedMethods: [GET, HEAD]
-          ForwardedValues:
-            QueryString: false
-        PriceClass: PriceClass_100
-
-  FrontendBucketPolicy:
-    Type: AWS::S3::BucketPolicy
-    Properties:
-      Bucket: !Ref FrontendBucket
-      PolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Principal:
-              Service: cloudfront.amazonaws.com
-            Action: s3:GetObject
-            Resource: !Sub ${FrontendBucket.Arn}/*
-            Condition:
-              StringEquals:
-                AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}
+  # CloudFront commented out until AWS account is verified for CloudFront:
+  # FrontendOAC:
+  #   Type: AWS::CloudFront::OriginAccessControl
+  #   Properties:
+  #     OriginAccessControlConfig:
+  #       Name: !Sub ExamSystem-OAC-${Environment}
+  #       OriginAccessControlOriginType: s3
+  #       SigningBehavior: always
+  #       SigningProtocol: sigv4
+  #
+  # FrontendDistribution:
+  #   Type: AWS::CloudFront::Distribution
+  #   Properties:
+  #     DistributionConfig:
+  #       Enabled: true
+  #       DefaultRootObject: index.html
+  #       Origins:
+  #         - Id: S3FrontendOrigin
+  #           DomainName: !GetAtt FrontendBucket.RegionalDomainName
+  #           OriginAccessControlId: !GetAtt FrontendOAC.Id
+  #           S3OriginConfig:
+  #             OriginAccessIdentity: ''
+  #       DefaultCacheBehavior:
+  #         TargetOriginId: S3FrontendOrigin
+  #         ViewerProtocolPolicy: redirect-to-https
+  #         AllowedMethods: [GET, HEAD, OPTIONS]
+  #         CachedMethods: [GET, HEAD]
+  #         ForwardedValues:
+  #           QueryString: false
+  #       PriceClass: PriceClass_100
+  #
+  # FrontendBucketPolicy:
+  #   Type: AWS::S3::BucketPolicy
+  #   Properties:
+  #     Bucket: !Ref FrontendBucket
+  #     PolicyDocument:
+  #       Version: '2012-10-17'
+  #       Statement:
+  #         - Effect: Allow
+  #           Principal:
+  #             Service: cloudfront.amazonaws.com
+  #           Action: s3:GetObject
+  #           Resource: !Sub ${FrontendBucket.Arn}/*
+  #           Condition:
+  #             StringEquals:
+  #               AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}
 
   # =========================================================================
   # 6. CLOUDWATCH MONITORING
@@ -465,6 +466,6 @@ Outputs:
   FrontendBucketName:
     Description: S3 Bucket for static frontend assets
     Value: !Ref FrontendBucket
-  CloudFrontDomainName:
-    Description: CloudFront HTTPS distribution domain
-    Value: !GetAtt FrontendDistribution.DomainName
+  # CloudFrontDomainName:
+  #   Description: CloudFront HTTPS distribution domain
+  #   Value: !GetAtt FrontendDistribution.DomainName

@@ -144,4 +144,8 @@ function renderRoute() {
 }
 
 window.addEventListener("hashchange", renderRoute);
-window.addEventListener("DOMContentLoaded", renderRoute);
+if (document.readyState === "loading") {
+  window.addEventListener("DOMContentLoaded", renderRoute);
+} else {
+  renderRoute();
+}

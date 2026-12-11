@@ -115,3 +115,17 @@ Step-by-step instructions to verify **ExamPulse** on `localhost` and deploy the 
    - `role` → `"ADMIN"`
    - `status` → `"ACTIVE"`
 3. Optionally add the user to the `Admin` group in the **Amazon Cognito** User Pool.
+
+---
+
+## 5. Work Log (2026-12-11)
+
+- **SAM Template Fixes (`infrastructure/template.yaml`):**
+  - Quoted API Gateway `Path` values containing path parameters (`{userId}`, `{examId}`, `{questionId}`, `{attemptId}`, `{resultId}`) inside YAML flow mappings and verified with `sam validate -t infrastructure/template.yaml`.
+  - Temporarily commented out CloudFront resources (`FrontendOAC`, `FrontendDistribution`, `FrontendBucketPolicy`, and `CloudFrontDomainName`) due to an AWS account CloudFront verification restriction, keeping DynamoDB, Cognito, Lambda, API Gateway, S3, and CloudWatch active.
+- **AWS Stack Deployment:**
+  - Built and deployed stack `online-exam-dev` (`Environment=dev`, `Region=ap-south-1`, `FrontendOrigin=*`) using `sam build -t infrastructure/template.yaml` and `sam deploy`.
+- **Frontend Environment & Localhost Preview:**
+  - Created `frontend/.env` (already ignored by `.gitignore`) to hold `AWS_REGION`, `COGNITO_APP_CLIENT_ID`, and `API_BASE_URL` without committing them to GitHub.
+  - Updated `frontend/js/config.js` to load configuration from `frontend/.env` via `fetch` + top-level `await`.
+  - Updated `frontend/js/app.js` to call `renderRoute()` immediately when `document.readyState !== "loading"` so the UI renders properly with `npm run preview` on `http://localhost:8080`.
