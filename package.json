@@ -1,12 +1,17 @@
 {
-  "name": "serverless-online-examination-frontend",
+  "name": "serverless-online-examination-system",
   "version": "0.1.0",
   "private": true,
-  "description": "Tailwind CSS v4 build tooling for the Serverless Online Examination and Result Processing System frontend",
+  "description": "Root package for running the ExamPulse frontend (Node.js + Tailwind CSS v4) and backend (Python Lambda API) together",
   "scripts": {
+    "start": "node scripts/dev.mjs",
+    "dev": "node scripts/dev.mjs",
+    "frontend": "node scripts/dev.mjs --frontend-only",
+    "backend": "node scripts/dev.mjs --backend-only",
     "css:build": "tailwindcss -i ./frontend/css/input.css -o ./frontend/css/output.css --minify",
     "css:watch": "tailwindcss -i ./frontend/css/input.css -o ./frontend/css/output.css --watch",
-    "preview": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start_frontend.ps1"
+    "preview": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start_frontend.ps1",
+    "test": ".\\.venv\\Scripts\\python.exe -m pytest -v"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.0.0",
