@@ -99,9 +99,33 @@ function proxyToBackend(req, res, targetPath) {
 }
 
 function startFrontendServer() {
+  const liveClients = new Set();
+  let reloadTimer = null;
+
+  fs.watch(FRONTEND_DIR, { recursive: true }, () => {
+    clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(() => {
+      for (const client of liveClients) {
+        client.write("data: reload\n\n");
+      }
+    }, 100);
+  });
+
   const server = http.createServer((req, res) => {
     const reqUrl = new URL(req.url || "/", `http://${FRONTEND_HOST}:${FRONTEND_PORT}`);
     const pathname = decodeURIComponent(reqUrl.pathname);
+
+    if (pathname === "/__livereload") {
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      });
+      res.write("\n");
+      liveClients.add(res);
+      req.on("close", () => liveClients.delete(res));
+      return;
+    }
 
     if (pathname === "/health") {
       proxyToBackend(req, res, "/health");
@@ -135,7 +159,18 @@ function startFrontendServer() {
         res.end("Internal Server Error");
         return;
       }
-      res.writeHead(200, { "Content-Type": contentType });
+      if (ext === ".html") {
+        const html = content
+          .toString("utf-8")
+          .replace(
+            "</body>",
+            `<script>new EventSource("/__livereload").onmessage=()=>location.reload();</script></body>`
+          );
+        res.writeHead(200, { "Content-Type": contentType, "Cache-Control": "no-store" });
+        res.end(html);
+        return;
+      }
+      res.writeHead(200, { "Content-Type": contentType, "Cache-Control": "no-store" });
       res.end(content);
     });
   });

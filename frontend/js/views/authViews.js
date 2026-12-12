@@ -19,6 +19,38 @@ import {
   showToast,
 } from "../ui.js";
 
+function _passwordFieldHtml({ id, autocomplete, placeholder = "", minlength = "" }) {
+  const minAttr = minlength ? `minlength="${minlength}"` : "";
+  const placeholderAttr = placeholder ? `placeholder="${placeholder}"` : "";
+  return `
+    <div style="position: relative; margin-top: 0.375rem;">
+      <input id="${id}" type="password" required ${minAttr} autocomplete="${autocomplete}"
+        ${placeholderAttr}
+        style="padding-right: 2.5rem;"
+        class="block w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20" />
+      <button type="button" data-toggle-password="${id}" aria-label="Show password"
+        style="position: absolute; top: 50%; right: 0.75rem; transform: translateY(-50%); background: transparent; border: 0; padding: 0; display: inline-flex; align-items: center; cursor: pointer;"
+        class="text-neutral-400 hover:text-neutral-600 focus:outline-none">
+        <i data-lucide="eye" class="h-4 w-4"></i>
+      </button>
+    </div>
+  `;
+}
+
+function _bindPasswordToggles() {
+  document.querySelectorAll("[data-toggle-password]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const input = document.getElementById(btn.dataset.togglePassword);
+      if (!input) return;
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      btn.innerHTML = `<i data-lucide="${show ? "eye-off" : "eye"}" class="h-4 w-4"></i>`;
+      refreshIcons();
+    });
+  });
+}
+
 function _authCardShell({ title, subtitle, bodyHtml }) {
   const configBanner = !isAwsConfigured()
     ? renderAlert(
@@ -76,9 +108,7 @@ export function renderLoginView(container, navigate) {
             <label for="login-password" class="block text-sm font-medium text-neutral-700">Password</label>
             <a href="#/forgot-password" class="text-xs font-medium text-blue-600 hover:text-blue-700">Forgot password?</a>
           </div>
-          <input id="login-password" type="password" required autocomplete="current-password"
-            placeholder="Enter your password"
-            class="mt-1.5 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20" />
+          ${_passwordFieldHtml({ id: "login-password", autocomplete: "current-password", placeholder: "Enter your password" })}
         </div>
         <button id="login-submit" type="submit"
           class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-600/40 disabled:opacity-60">
@@ -92,6 +122,7 @@ export function renderLoginView(container, navigate) {
     `,
   });
   refreshIcons();
+  _bindPasswordToggles();
 
   const form = document.getElementById("login-form");
   form.addEventListener("submit", async (e) => {
@@ -140,9 +171,7 @@ export function renderRegisterView(container, navigate) {
         </div>
         <div>
           <label for="reg-password" class="block text-sm font-medium text-neutral-700">Password</label>
-          <input id="reg-password" type="password" required minlength="8" autocomplete="new-password"
-            placeholder="Minimum 8 characters"
-            class="mt-1.5 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20" />
+          ${_passwordFieldHtml({ id: "reg-password", autocomplete: "new-password", placeholder: "Minimum 8 characters", minlength: "8" })}
         </div>
         <button id="reg-submit" type="submit"
           class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-600/40 disabled:opacity-60">
@@ -156,6 +185,7 @@ export function renderRegisterView(container, navigate) {
     `,
   });
   refreshIcons();
+  _bindPasswordToggles();
 
   document.getElementById("register-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -299,8 +329,7 @@ export function renderResetPasswordView(container, navigate, prefillEmail = "") 
         </div>
         <div>
           <label for="reset-password" class="block text-sm font-medium text-neutral-700">New password</label>
-          <input id="reset-password" type="password" required minlength="8" autocomplete="new-password"
-            class="mt-1.5 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20" />
+          ${_passwordFieldHtml({ id: "reset-password", autocomplete: "new-password", minlength: "8" })}
         </div>
         <button id="reset-submit" type="submit"
           class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60">
@@ -310,6 +339,7 @@ export function renderResetPasswordView(container, navigate, prefillEmail = "") 
     `,
   });
   refreshIcons();
+  _bindPasswordToggles();
 
   document.getElementById("reset-form").addEventListener("submit", async (e) => {
     e.preventDefault();
