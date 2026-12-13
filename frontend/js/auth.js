@@ -4,12 +4,37 @@
  */
 import { CONFIG, isAwsConfigured } from "./config.js";
 
-let _session = {
-  idToken: null,
-  accessToken: null,
-  refreshToken: null,
-  user: null,
-};
+const SESSION_KEY = "exampulse_session";
+
+function _loadSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        return {
+          idToken: parsed.idToken || null,
+          accessToken: parsed.accessToken || null,
+          refreshToken: parsed.refreshToken || null,
+          user: parsed.user || null,
+        };
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return { idToken: null, accessToken: null, refreshToken: null, user: null };
+}
+
+function _saveSession() {
+  try {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(_session));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+let _session = _loadSession();
 
 function _cognitoEndpoint() {
   return `https://cognito-idp.${CONFIG.AWS_REGION}.amazonaws.com/`;
@@ -52,6 +77,7 @@ export function getIdToken() {
 
 export function setCurrentUser(user) {
   _session.user = user;
+  _saveSession();
 }
 
 export function clearSession() {
@@ -61,6 +87,11 @@ export function clearSession() {
     refreshToken: null,
     user: null,
   };
+  try {
+    sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export async function registerUser({ fullName, email, password, role }) {
@@ -110,10 +141,12 @@ export async function loginUser({ email, password }, fetchProfileFn) {
   _session.idToken = result.IdToken;
   _session.accessToken = result.AccessToken || null;
   _session.refreshToken = result.RefreshToken || null;
+  _saveSession();
 
   try {
     const profile = await fetchProfileFn();
     _session.user = profile;
+    _saveSession();
     return profile;
   } catch (err) {
     clearSession();
