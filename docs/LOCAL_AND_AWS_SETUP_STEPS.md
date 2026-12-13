@@ -60,6 +60,8 @@ Step-by-step instructions to verify **ExamPulse** on `localhost` and deploy the 
 
 ## 3. Deploy the Whole Project to AWS
 
+> **Team Note (Shared Backend):** Only **one** person needs to run Step 3.1 (`sam deploy`) for `exam-system-dev`. Other teammates in the same AWS account should **skip Step 3.1** (otherwise `sam deploy` will fail with `ResourceExistenceCheck`) and simply copy the shared `COGNITO_APP_CLIENT_ID` and `API_BASE_URL` into `frontend/js/config.js`. If a teammate wants their own isolated backend, they must use a unique `--stack-name` and `Environment` (e.g., `dev2`).
+
 1. **Validate, build, and deploy the SAM stack:**
    ```powershell
    sam validate -t infrastructure/template.yaml
