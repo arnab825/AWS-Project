@@ -143,9 +143,39 @@ function renderRoute() {
   }
 }
 
+function _syncThemeIcon() {
+  const icon = document.getElementById("theme-toggle-icon");
+  const label = document.getElementById("theme-toggle-label");
+  const isDark = document.documentElement.classList.contains("dark");
+  if (icon) {
+    icon.setAttribute("data-lucide", isDark ? "sun" : "moon");
+  }
+  if (label) {
+    label.textContent = isDark ? "Light Mode" : "Dark Mode";
+  }
+  if (window.lucide && typeof window.lucide.createIcons === "function") {
+    window.lucide.createIcons();
+  }
+}
+
+function _initThemeToggle() {
+  _syncThemeIcon();
+  const btn = document.getElementById("theme-toggle-btn");
+  if (!btn) return;
+  btn.addEventListener("click", () => {
+    const isDark = document.documentElement.classList.toggle("dark");
+    localStorage.setItem("exampulse_theme", isDark ? "dark" : "light");
+    _syncThemeIcon();
+  });
+}
+
 window.addEventListener("hashchange", renderRoute);
 if (document.readyState === "loading") {
-  window.addEventListener("DOMContentLoaded", renderRoute);
+  window.addEventListener("DOMContentLoaded", () => {
+    _initThemeToggle();
+    renderRoute();
+  });
 } else {
+  _initThemeToggle();
   renderRoute();
 }
