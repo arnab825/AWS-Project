@@ -15,7 +15,9 @@ import {
   renderVerifyView,
 } from "./views/authViews.js";
 import { renderAppShell } from "./views/dashboardShell.js";
+import { renderHelpSupport } from "./views/helpSupport.js";
 import { renderProfileView } from "./views/profileView.js";
+import { renderStudyMaterials } from "./views/studyMaterials.js";
 import { renderTeacherAnalyticsView } from "./views/analyticsViews.js";
 import {
   renderModulePendingView,
@@ -96,6 +98,12 @@ function renderRoute() {
       break;
     case "#/profile":
       renderAppShell(app, "#/profile", navigate, renderProfileView);
+      break;
+    case "#/help":
+      renderAppShell(app, "#/help", navigate, renderHelpSupport);
+      break;
+    case "#/materials":
+      renderAppShell(app, "#/materials", navigate, renderStudyMaterials);
       break;
     case "#/admin/users":
       if (user?.role !== "ADMIN") return navigate("#/dashboard");

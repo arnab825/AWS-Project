@@ -20,11 +20,15 @@ function _getNavItemsForRole(role, status) {
   } else if (role === "STUDENT") {
     items.push(
       { hash: "#/student/exams", label: "Available Exams", icon: "book-open" },
-      { hash: "#/student/results", label: "My Results", icon: "award" }
+      { hash: "#/student/results", label: "My Results", icon: "award" },
+      { hash: "#/materials", label: "Study Materials", icon: "folder-open" }
     );
   }
 
-  items.push({ hash: "#/profile", label: "Profile & Settings", icon: "user-cog" });
+  items.push(
+    { hash: "#/profile", label: "Profile & Settings", icon: "user-cog" },
+    { hash: "#/help", label: "Help & Support", icon: "help-circle" }
+  );
   return items;
 }
 
@@ -104,6 +108,20 @@ export function renderAppShell(container, activeRoute, navigate, renderContentFn
           </div>
         </header>
 
+        <div class="hidden items-center justify-end border-b border-neutral-200 bg-white px-6 py-3 md:flex">
+          <div class="relative">
+            <button id="notif-bell-btn" type="button" aria-label="Notifications"
+              class="relative rounded-lg border border-neutral-200 p-2 text-neutral-600 hover:bg-neutral-50">
+              <i data-lucide="bell" class="h-4 w-4"></i>
+              <span id="notif-dot" class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-blue-600"></span>
+            </button>
+            <div id="notif-menu" class="hidden absolute right-0 z-40 mt-2 w-72 rounded-xl border border-neutral-200 bg-white p-3 shadow-lg">
+              <p class="text-xs font-semibold text-neutral-900">Notifications</p>
+              <p class="mt-2 text-xs text-neutral-500">No new exam or result notifications.</p>
+            </div>
+          </div>
+        </div>
+
         <main class="flex-1 p-6 lg:p-8">
           ${statusBanner}
           <div id="shell-main"></div>
@@ -123,4 +141,13 @@ export function renderAppShell(container, activeRoute, navigate, renderContentFn
   };
   document.getElementById("logout-btn")?.addEventListener("click", handleLogout);
   document.getElementById("mobile-logout-btn")?.addEventListener("click", handleLogout);
+
+  const notifBtn = document.getElementById("notif-bell-btn");
+  const notifMenu = document.getElementById("notif-menu");
+  if (notifBtn && notifMenu) {
+    notifBtn.addEventListener("click", () => {
+      notifMenu.classList.toggle("hidden");
+      document.getElementById("notif-dot")?.classList.add("hidden");
+    });
+  }
 }
