@@ -7,7 +7,7 @@ import boto3
 from botocore.exceptions import ClientError
 
 from backend.common.auth_utils import get_authenticated_user, get_source_ip
-from backend.common.config import AWS_REGION, USERS_TABLE
+from backend.common.config import AVATARS_BUCKET, AWS_REGION, USERS_TABLE
 from backend.common.db import get_table, utc_now_iso, write_audit_log
 from backend.common.responses import (
     BadRequestError,
@@ -46,6 +46,11 @@ def update_my_profile(event: dict[str, Any]) -> dict[str, Any]:
         if dept is not None and not isinstance(dept, str):
             raise BadRequestError("'department' must be a string.")
         updates["department"] = (dept or "").strip()[:120]
+    if "avatarUrl" in body:
+        avatar_url = body["avatarUrl"]
+        if avatar_url is not None and not isinstance(avatar_url, str):
+            raise BadRequestError("'avatarUrl' must be a string.")
+        updates["avatarUrl"] = (avatar_url or "").strip()[:1024]
 
     if not updates:
         raise BadRequestError("No valid profile fields provided for update.")
@@ -81,6 +86,40 @@ def update_my_profile(event: dict[str, Any]) -> dict[str, Any]:
     return success_response(data=resp.get("Attributes"), message="Profile updated successfully.")
 
 
+_ALLOWED_AVATAR_TYPES = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+}
+
+
+def get_avatar_upload_url(event: dict[str, Any]) -> dict[str, Any]:
+    """POST /users/avatar-upload-url - Generate a presigned S3 PUT URL for profile avatar."""
+    user = get_authenticated_user(event)
+    if not AVATARS_BUCKET:
+        raise BadRequestError("Avatar storage bucket is not configured.")
+
+    body = parse_json_body(event)
+    content_type = (body.get("contentType") or "").strip().lower()
+    if content_type not in _ALLOWED_AVATAR_TYPES:
+        raise BadRequestError("Unsupported image type. Use JPEG, PNG, or WebP.")
+
+    ext = _ALLOWED_AVATAR_TYPES[content_type]
+    key = f"avatars/{user['userId']}/profile.{ext}"
+    s3_client = boto3.client(
+        "s3",
+        region_name=AWS_REGION,
+        endpoint_url=f"https://s3.{AWS_REGION}.amazonaws.com",
+    )
+    upload_url = s3_client.generate_presigned_url(
+        "put_object",
+        Params={"Bucket": AVATARS_BUCKET, "Key": key, "ContentType": content_type},
+        ExpiresIn=300,
+    )
+    avatar_url = f"https://{AVATARS_BUCKET}.s3.{AWS_REGION}.amazonaws.com/{key}"
+    return success_response(data={"uploadUrl": upload_url, "avatarUrl": avatar_url})
+
+
 def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     """API Gateway proxy handler for /users/* endpoints."""
     try:
@@ -93,6 +132,8 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
             return get_my_profile(event)
         if method == "PUT" and path.endswith("/users/profile"):
             return update_my_profile(event)
+        if method == "POST" and path.endswith("/users/avatar-upload-url"):
+            return get_avatar_upload_url(event)
 
         raise NotFoundError(f"Route {method} {path} not found.")
     except Exception as exc:

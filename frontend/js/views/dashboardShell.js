@@ -75,9 +75,16 @@ export function renderAppShell(container, activeRoute, navigate, renderContentFn
         </nav>
 
         <div class="border-t border-neutral-200 p-4">
-          <div class="mb-3">
-            <p class="truncate text-sm font-medium text-neutral-900">${escapeHtml(user.fullName)}</p>
-            <p class="truncate text-xs text-neutral-500">${escapeHtml(user.role)} · ${escapeHtml(user.status)}</p>
+          <div class="mb-3 flex items-center gap-3">
+            ${
+              user.avatarUrl
+                ? `<img src="${escapeHtml(user.avatarUrl)}" alt="Avatar" class="h-9 w-9 shrink-0 rounded-full border border-neutral-200 object-cover" />`
+                : `<div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white">${escapeHtml((user.fullName || "U").slice(0, 2).toUpperCase())}</div>`
+            }
+            <div class="min-w-0">
+              <p class="truncate text-sm font-medium text-neutral-900">${escapeHtml(user.fullName)}</p>
+              <p class="truncate text-xs text-neutral-500">${escapeHtml(user.role)} · ${escapeHtml(user.status)}</p>
+            </div>
           </div>
           <button id="logout-btn" type="button"
             class="flex w-full items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">

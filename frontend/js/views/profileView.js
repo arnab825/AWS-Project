@@ -1,7 +1,7 @@
 /**
  * Profile & Settings view.
  */
-import { updateMyProfile } from "../api.js";
+import { requestAvatarUploadUrl, updateMyProfile } from "../api.js";
 import { getSession, setCurrentUser } from "../auth.js";
 import { escapeHtml, renderAlert, setButtonLoading, showToast } from "../ui.js";
 
@@ -19,6 +19,31 @@ export function renderProfileView(mainEl) {
       <div id="profile-feedback" class="hidden"></div>
 
       <div class="rounded-xl border border-neutral-200 bg-white p-6">
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 pb-6">
+          <div class="flex items-center gap-4">
+            ${
+              user.avatarUrl
+                ? `<img id="prof-avatar-img" src="${escapeHtml(user.avatarUrl)}" alt="Profile picture" class="h-16 w-16 rounded-full border border-neutral-200 object-cover" />`
+                : `<div id="prof-avatar-fallback" class="flex h-16 w-16 items-center justify-center rounded-full bg-blue-600 text-lg font-semibold text-white">${escapeHtml((user.fullName || "U").slice(0, 2).toUpperCase())}</div>`
+            }
+            <div>
+              <p class="text-sm font-medium text-neutral-900">Profile Picture</p>
+              <p class="text-xs text-neutral-500">JPEG, PNG, or WebP (max 2 MB)</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="prof-avatar-input" class="cursor-pointer rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50">
+              Upload photo
+            </label>
+            <input id="prof-avatar-input" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+            ${
+              user.avatarUrl
+                ? `<button id="prof-avatar-remove" type="button" class="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50">Remove</button>`
+                : ""
+            }
+          </div>
+        </div>
+
         <div class="mb-6 grid grid-cols-1 gap-4 border-b border-neutral-200 pb-6 sm:grid-cols-3">
           <div>
             <p class="text-xs font-medium uppercase tracking-wider text-neutral-500">Email</p>
@@ -77,4 +102,50 @@ export function renderProfileView(mainEl) {
       setButtonLoading(btn, false);
     }
   });
+
+  const avatarInput = document.getElementById("prof-avatar-input");
+  if (avatarInput) {
+    avatarInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        showToast("Image must be 2 MB or smaller.", "error");
+        return;
+      }
+      const feedback = document.getElementById("profile-feedback");
+      try {
+        const { uploadUrl, avatarUrl } = await requestAvatarUploadUrl(file.type);
+        const putResp = await fetch(uploadUrl, {
+          method: "PUT",
+          headers: { "Content-Type": file.type },
+          body: file,
+        });
+        if (!putResp.ok) {
+          throw new Error("Failed to upload image to S3.");
+        }
+        const cacheBustedUrl = `${avatarUrl}?v=${Date.now()}`;
+        const updated = await updateMyProfile({ avatarUrl: cacheBustedUrl });
+        setCurrentUser(updated);
+        showToast("Profile picture updated.", "success");
+        renderProfileView(mainEl);
+      } catch (err) {
+        feedback.classList.remove("hidden");
+        feedback.innerHTML = renderAlert(err.message || "Avatar upload failed.");
+      }
+    });
+  }
+
+  const removeBtn = document.getElementById("prof-avatar-remove");
+  if (removeBtn) {
+    removeBtn.addEventListener("click", async () => {
+      try {
+        const updated = await updateMyProfile({ avatarUrl: "" });
+        setCurrentUser(updated);
+        showToast("Profile picture removed.", "success");
+        renderProfileView(mainEl);
+      } catch (err) {
+        showToast(err.message || "Failed to remove picture.", "error");
+      }
+    });
+  }
 }

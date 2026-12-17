@@ -33,6 +33,7 @@ Globals:
         ATTEMPTS_TABLE: !Ref AttemptsTable
         RESULTS_TABLE: !Ref ResultsTable
         AUDIT_LOGS_TABLE: !Ref AuditLogsTable
+        AVATARS_BUCKET: !Ref AvatarsBucket
         SES_SENDER_EMAIL: !Ref SesSenderEmail
         FRONTEND_ORIGIN: !Ref FrontendOrigin
 
@@ -276,9 +277,14 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy: { TableName: !Ref UsersTable }
         - DynamoDBWritePolicy: { TableName: !Ref AuditLogsTable }
+        - Statement:
+            - Effect: Allow
+              Action: [s3:PutObject]
+              Resource: !Sub ${AvatarsBucket.Arn}/*
       Events:
         GetMe: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /users/me, Method: GET } }
         UpdateProfile: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /users/profile, Method: PUT } }
+        AvatarUploadUrl: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /users/avatar-upload-url, Method: POST } }
 
   AdminFunction:
     Type: AWS::Serverless::Function
@@ -387,6 +393,34 @@ Resources:
         BlockPublicPolicy: true
         IgnorePublicAcls: true
         RestrictPublicBuckets: true
+
+  AvatarsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub exam-system-avatars-${Environment}-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: false
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: false
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [GET, PUT, HEAD]
+            AllowedOrigins: ['*']
+            AllowedHeaders: ['*']
+            MaxAge: 3000
+
+  AvatarsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref AvatarsBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: '*'
+            Action: s3:GetObject
+            Resource: !Sub ${AvatarsBucket.Arn}/avatars/*
 
   # CloudFront commented out until AWS account is verified for CloudFront:
   # FrontendOAC:

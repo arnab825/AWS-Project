@@ -131,3 +131,13 @@ Step-by-step instructions to verify **ExamPulse** on `localhost` and deploy the 
   - Created `frontend/.env` (already ignored by `.gitignore`) to hold `AWS_REGION`, `COGNITO_APP_CLIENT_ID`, and `API_BASE_URL` without committing them to GitHub.
   - Updated `frontend/js/config.js` to load configuration from `frontend/.env` via `fetch` + top-level `await`.
   - Updated `frontend/js/app.js` to call `renderRoute()` immediately when `document.readyState !== "loading"` so the UI renders properly with `npm run preview` on `http://localhost:8080`.
+
+---
+
+## 6. Work Log (2026-12-17)
+
+- **S3 Profile Picture Upload (Option B — Production S3 + Presigned URL):**
+  - **Infrastructure (`infrastructure/template.yaml`):** Added `AvatarsBucket` (`exam-system-avatars-${Environment}-${AWS::AccountId}`) with CORS (`GET`, `PUT`, `HEAD`) and a public `s3:GetObject` policy for `avatars/*`, passed `AVATARS_BUCKET` to Lambda, granted `AuthFunction` `s3:PutObject`, and added `POST /users/avatar-upload-url`.
+  - **Backend (`backend/common/config.py`, `backend/auth/handler.py`):** Added `AVATARS_BUCKET` config, `get_avatar_upload_url` (`POST /users/avatar-upload-url`) using the regional S3 endpoint (`https://s3.ap-south-1.amazonaws.com`) to avoid `307` CORS preflight redirects, and allowed `avatarUrl` in `update_my_profile`.
+  - **Frontend (`frontend/js/api.js`, `frontend/js/views/profileView.js`, `frontend/js/views/dashboardShell.js`):** Added `requestAvatarUploadUrl`, avatar preview, **Upload photo** / **Remove** controls, direct S3 `PUT` upload, and sidebar avatar display.
+  - **Deployment:** Deployed to active stack `exam-system-dev` using `sam build -t infrastructure/template.yaml` and `sam deploy --stack-name exam-system-dev`.

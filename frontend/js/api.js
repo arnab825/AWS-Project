@@ -56,6 +56,10 @@ export function updateMyProfile(updates) {
   return apiRequest("PUT", "/users/profile", updates);
 }
 
+export function requestAvatarUploadUrl(contentType) {
+  return apiRequest("POST", "/users/avatar-upload-url", { contentType });
+}
+
 // Administrator endpoints
 export function fetchAdminOverview() {
   return apiRequest("GET", "/admin/overview");
