@@ -2,7 +2,7 @@
  * Profile & Settings view.
  */
 import { requestAvatarUploadUrl, updateMyProfile } from "../api.js";
-import { getSession, setCurrentUser } from "../auth.js";
+import { changePassword, clearSession, deleteCognitoUser, getSession, setCurrentUser } from "../auth.js";
 import { escapeHtml, renderAlert, setButtonLoading, showToast } from "../ui.js";
 
 export function renderProfileView(mainEl) {
@@ -79,6 +79,32 @@ export function renderProfileView(mainEl) {
           </div>
         </form>
       </div>
+
+      <div class="rounded-xl border border-neutral-200 bg-white p-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-base font-semibold text-neutral-900">Password & Security</h2>
+            <p class="mt-1 text-xs text-neutral-500">Update your account password.</p>
+          </div>
+          <a href="#/change-password"
+            class="rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50">
+            Change password
+          </a>
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-red-200 bg-white p-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-base font-semibold text-red-600">Delete Account</h2>
+            <p class="mt-1 text-xs text-neutral-500">Permanently delete your account. This action cannot be undone.</p>
+          </div>
+          <button id="delete-account-btn" type="button"
+            class="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-100">
+            Delete account
+          </button>
+        </div>
+      </div>
     </div>
   `;
 
@@ -148,4 +174,94 @@ export function renderProfileView(mainEl) {
       }
     });
   }
+
+  const deleteAccBtn = document.getElementById("delete-account-btn");
+  if (deleteAccBtn) {
+    deleteAccBtn.addEventListener("click", async () => {
+      if (!window.confirm("Are you sure you want to permanently delete your account? This cannot be undone.")) {
+        return;
+      }
+      setButtonLoading(deleteAccBtn, true, "Deleting...");
+      try {
+        await deleteCognitoUser();
+        clearSession();
+        showToast("Your account has been deleted.", "success");
+        window.location.hash = "#/login";
+      } catch (err) {
+        showToast(err.message || "Failed to delete account.", "error");
+        setButtonLoading(deleteAccBtn, false);
+      }
+    });
+  }
+}
+
+export function renderChangePasswordView(mainEl) {
+  mainEl.innerHTML = `
+    <div class="mx-auto max-w-lg space-y-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-xl font-semibold text-neutral-900">Change Password</h1>
+          <p class="mt-1 text-sm text-neutral-600">Use at least 8 characters with uppercase, lowercase, and a number.</p>
+        </div>
+        <a href="#/profile" class="text-sm font-medium text-blue-600 hover:underline">Back to Profile</a>
+      </div>
+
+      <div id="password-feedback" class="hidden"></div>
+
+      <div class="rounded-xl border border-neutral-200 bg-white p-6">
+        <form id="change-password-form" class="space-y-4">
+          <div>
+            <label for="cur-password" class="block text-sm font-medium text-neutral-700">Current password</label>
+            <input id="cur-password" type="password" required autocomplete="current-password"
+              class="mt-1.5 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20" />
+          </div>
+          <div>
+            <label for="new-password" class="block text-sm font-medium text-neutral-700">New password</label>
+            <input id="new-password" type="password" required minlength="8" autocomplete="new-password"
+              class="mt-1.5 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20" />
+          </div>
+          <div>
+            <label for="confirm-password" class="block text-sm font-medium text-neutral-700">Confirm new password</label>
+            <input id="confirm-password" type="password" required minlength="8" autocomplete="new-password"
+              class="mt-1.5 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20" />
+          </div>
+          <div class="pt-2">
+            <button id="pwd-submit" type="submit"
+              class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60">
+              Update password
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  `;
+
+  const pwdForm = document.getElementById("change-password-form");
+  pwdForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("pwd-submit");
+    const feedback = document.getElementById("password-feedback");
+    const currentPassword = document.getElementById("cur-password").value;
+    const newPassword = document.getElementById("new-password").value;
+    const confirmPassword = document.getElementById("confirm-password").value;
+
+    if (newPassword !== confirmPassword) {
+      feedback.classList.remove("hidden");
+      feedback.innerHTML = renderAlert("New passwords do not match.");
+      return;
+    }
+
+    setButtonLoading(btn, true, "Updating...");
+    try {
+      await changePassword({ currentPassword, newPassword });
+      feedback.classList.add("hidden");
+      pwdForm.reset();
+      showToast("Password updated successfully.", "success");
+    } catch (err) {
+      feedback.classList.remove("hidden");
+      feedback.innerHTML = renderAlert(err.message || "Password update failed.");
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  });
 }

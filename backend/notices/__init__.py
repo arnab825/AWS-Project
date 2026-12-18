@@ -1,0 +1,1 @@
+"""Notices / announcements module."""

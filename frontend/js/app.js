@@ -8,6 +8,7 @@ import {
   renderAdminUsersView,
 } from "./views/adminViews.js";
 import {
+  renderAdminLoginView,
   renderForgotPasswordView,
   renderLoginView,
   renderRegisterView,
@@ -16,7 +17,8 @@ import {
 } from "./views/authViews.js";
 import { renderAppShell } from "./views/dashboardShell.js";
 import { renderHelpSupport } from "./views/helpSupport.js";
-import { renderProfileView } from "./views/profileView.js";
+import { renderChangePasswordView, renderProfileView } from "./views/profileView.js";
+import { renderNoticesView } from "./views/noticesView.js";
 import { renderStudyMaterials } from "./views/studyMaterials.js";
 import { renderTeacherAnalyticsView } from "./views/analyticsViews.js";
 import {
@@ -37,6 +39,7 @@ import {
 
 const PUBLIC_ROUTES = new Set([
   "#/login",
+  "#/admin/login",
   "#/register",
   "#/verify",
   "#/forgot-password",
@@ -84,6 +87,9 @@ function renderRoute() {
     case "#/login":
       renderLoginView(app, navigate);
       break;
+    case "#/admin/login":
+      renderAdminLoginView(app, navigate);
+      break;
     case "#/register":
       renderRegisterView(app, navigate);
       break;
@@ -96,8 +102,14 @@ function renderRoute() {
     case "#/reset-password":
       renderResetPasswordView(app, navigate, params.get("email") || "");
       break;
+    case "#/notices":
+      renderAppShell(app, "#/notices", navigate, renderNoticesView);
+      break;
     case "#/profile":
       renderAppShell(app, "#/profile", navigate, renderProfileView);
+      break;
+    case "#/change-password":
+      renderAppShell(app, "#/profile", navigate, renderChangePasswordView);
       break;
     case "#/help":
       renderAppShell(app, "#/help", navigate, renderHelpSupport);

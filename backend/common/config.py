@@ -16,6 +16,7 @@ QUESTIONS_TABLE = get_env("QUESTIONS_TABLE", f"ExamSystem-Questions-{ENVIRONMENT
 ATTEMPTS_TABLE = get_env("ATTEMPTS_TABLE", f"ExamSystem-Attempts-{ENVIRONMENT}")
 RESULTS_TABLE = get_env("RESULTS_TABLE", f"ExamSystem-Results-{ENVIRONMENT}")
 AUDIT_LOGS_TABLE = get_env("AUDIT_LOGS_TABLE", f"ExamSystem-AuditLogs-{ENVIRONMENT}")
+NOTICES_TABLE = get_env("NOTICES_TABLE", f"ExamSystem-Notices-{ENVIRONMENT}")
 AVATARS_BUCKET = get_env("AVATARS_BUCKET", "")
 
 COGNITO_USER_POOL_ID = get_env("COGNITO_USER_POOL_ID", "")

@@ -60,6 +60,23 @@ export function requestAvatarUploadUrl(contentType) {
   return apiRequest("POST", "/users/avatar-upload-url", { contentType });
 }
 
+// Notices endpoints
+export function fetchNotices() {
+  return apiRequest("GET", "/notices");
+}
+
+export function createNotice(payload) {
+  return apiRequest("POST", "/notices", payload);
+}
+
+export function requestNoticePdfUploadUrl() {
+  return apiRequest("POST", "/notices/upload-url", {});
+}
+
+export function deleteNotice(noticeId) {
+  return apiRequest("DELETE", `/notices/${encodeURIComponent(noticeId)}`);
+}
+
 // Administrator endpoints
 export function fetchAdminOverview() {
   return apiRequest("GET", "/admin/overview");

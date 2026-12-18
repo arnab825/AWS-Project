@@ -119,6 +119,9 @@ export function renderLoginView(container, navigate) {
         Don't have an account?
         <a href="#/register" class="font-medium text-blue-600 hover:text-blue-700">Create account</a>
       </p>
+      <p class="mt-2 text-center text-xs text-neutral-500">
+        <a href="#/admin/login" class="font-medium text-neutral-600 hover:text-blue-600">Administrator Sign In</a>
+      </p>
     `,
   });
   refreshIcons();
@@ -135,6 +138,59 @@ export function renderLoginView(container, navigate) {
       await loginUser({ email, password }, fetchMyProfile);
       showToast("Signed in successfully.", "success");
       navigate("#/dashboard");
+    } catch (err) {
+      _showFeedback(err.message || "Unable to sign in.");
+    } finally {
+      setButtonLoading(btn, false);
+    }
+  });
+}
+
+export function renderAdminLoginView(container, navigate) {
+  container.innerHTML = _authCardShell({
+    title: "Administrator Sign In",
+    subtitle: "Sign in with an Admin account to manage users and approve teachers.",
+    bodyHtml: `
+      <form id="admin-login-form" class="space-y-4">
+        <div>
+          <label for="admin-email" class="block text-sm font-medium text-neutral-700">Admin email address</label>
+          <input id="admin-email" type="email" required autocomplete="email"
+            placeholder="admin@institution.edu"
+            class="mt-1.5 block w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20" />
+        </div>
+        <div>
+          <label for="admin-password" class="block text-sm font-medium text-neutral-700">Password</label>
+          ${_passwordFieldHtml({ id: "admin-password", autocomplete: "current-password", placeholder: "Enter admin password" })}
+        </div>
+        <button id="admin-login-submit" type="submit"
+          class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-600/40 disabled:opacity-60">
+          Sign in as Administrator
+        </button>
+      </form>
+      <p class="mt-6 text-center text-sm text-neutral-600">
+        <a href="#/login" class="font-medium text-blue-600 hover:text-blue-700">Back to standard sign in</a>
+      </p>
+    `,
+  });
+  refreshIcons();
+  _bindPasswordToggles();
+
+  const form = document.getElementById("admin-login-form");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("admin-login-submit");
+    setButtonLoading(btn, true, "Verifying admin...");
+    try {
+      const email = document.getElementById("admin-email").value;
+      const password = document.getElementById("admin-password").value;
+      const user = await loginUser({ email, password }, fetchMyProfile);
+      if (user?.role !== "ADMIN") {
+        const { clearSession } = await import("../auth.js");
+        clearSession();
+        throw new Error("Access denied: This account does not have Administrator privileges.");
+      }
+      showToast("Signed in as Administrator.", "success");
+      navigate("#/admin/users");
     } catch (err) {
       _showFeedback(err.message || "Unable to sign in.");
     } finally {

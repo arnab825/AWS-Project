@@ -291,8 +291,41 @@ export async function renderTeacherDashboard(mainEl) {
           ${_metricCard("Average Score", `${analytics.averagePercentage ?? 0}%`)}
         </div>
 
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <a href="#/teacher/exams" class="flex items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition hover:border-blue-600">
+            <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+              <i data-lucide="plus-circle" class="h-5 w-5"></i>
+            </div>
+            <div>
+              <p class="text-sm font-semibold text-neutral-900">Create New Exam</p>
+              <p class="text-xs text-neutral-500">Schedule & configure MCQ tests</p>
+            </div>
+          </a>
+          <a href="#/teacher/analytics" class="flex items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition hover:border-blue-600">
+            <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+              <i data-lucide="bar-chart-3" class="h-5 w-5"></i>
+            </div>
+            <div>
+              <p class="text-sm font-semibold text-neutral-900">Exam Analytics</p>
+              <p class="text-xs text-neutral-500">Pass rates & score distribution</p>
+            </div>
+          </a>
+          <a href="#/profile" class="flex items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 transition hover:border-blue-600">
+            <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+              <i data-lucide="user-cog" class="h-5 w-5"></i>
+            </div>
+            <div>
+              <p class="text-sm font-semibold text-neutral-900">Profile & Settings</p>
+              <p class="text-xs text-neutral-500">Update department & avatar</p>
+            </div>
+          </a>
+        </div>
+
         <div class="rounded-xl border border-neutral-200 bg-white p-6">
-          <h2 class="text-sm font-semibold text-neutral-900">Recent Examinations</h2>
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-neutral-900">Recent Examinations</h2>
+            <a href="#/teacher/exams" class="text-xs font-medium text-blue-600 hover:underline">View all</a>
+          </div>
           ${
             exams.length === 0
               ? `<p class="mt-3 text-sm text-neutral-500">No examinations created yet.</p>`
@@ -301,9 +334,15 @@ export async function renderTeacherDashboard(mainEl) {
                     .slice(0, 5)
                     .map(
                       (ex) => `
-                    <li class="flex items-center justify-between py-2.5">
-                      <span class="font-medium text-neutral-900">${escapeHtml(ex.title)}</span>
-                      <span class="text-xs text-neutral-500">${escapeHtml(ex.status)} · ${escapeHtml(ex.duration)} min</span>
+                    <li class="flex flex-wrap items-center justify-between gap-2 py-3">
+                      <div>
+                        <p class="font-medium text-neutral-900">${escapeHtml(ex.title)}</p>
+                        <p class="text-xs text-neutral-500">${escapeHtml(ex.duration)} min · ${escapeHtml(ex.totalMarks)} marks</p>
+                      </div>
+                      <div class="flex items-center gap-3">
+                        <span class="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700">${escapeHtml(ex.status)}</span>
+                        <a href="#/teacher/questions?examId=${encodeURIComponent(ex.examId)}" class="text-xs font-medium text-blue-600 hover:underline">Questions</a>
+                      </div>
                     </li>
                   `
                     )

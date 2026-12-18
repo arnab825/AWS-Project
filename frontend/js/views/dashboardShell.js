@@ -26,6 +26,7 @@ function _getNavItemsForRole(role, status) {
   }
 
   items.push(
+    { hash: "#/notices", label: "Notices", icon: "megaphone" },
     { hash: "#/profile", label: "Profile & Settings", icon: "user-cog" },
     { hash: "#/help", label: "Help & Support", icon: "help-circle" }
   );
@@ -52,8 +53,8 @@ export function renderAppShell(container, activeRoute, navigate, renderContentFn
       : "";
 
   container.innerHTML = `
-    <div class="flex min-h-screen bg-neutral-50">
-      <aside class="hidden w-64 flex-col border-r border-neutral-200 bg-white md:flex">
+    <div class="flex h-screen overflow-hidden bg-neutral-50">
+      <aside class="hidden w-64 shrink-0 flex-col overflow-y-auto border-r border-neutral-200 bg-white md:flex">
         <div class="flex h-16 items-center gap-2.5 border-b border-neutral-200 px-6">
           <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white">
             <i data-lucide="graduation-cap" class="h-4 w-4"></i>
@@ -98,7 +99,7 @@ export function renderAppShell(container, activeRoute, navigate, renderContentFn
         </div>
       </aside>
 
-      <div class="flex flex-1 flex-col">
+      <div class="flex flex-1 flex-col overflow-hidden">
         <header class="flex h-16 items-center justify-between border-b border-neutral-200 bg-white px-6 md:hidden">
           <span class="text-base font-semibold text-neutral-900">ExamPulse</span>
           <div class="flex items-center gap-4">
@@ -122,7 +123,7 @@ export function renderAppShell(container, activeRoute, navigate, renderContentFn
           </div>
         </div>
 
-        <main class="flex-1 p-6 lg:p-8">
+        <main class="flex-1 overflow-y-auto p-6 lg:p-8">
           ${statusBanner}
           <div id="shell-main"></div>
         </main>

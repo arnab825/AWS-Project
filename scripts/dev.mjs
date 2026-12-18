@@ -259,7 +259,7 @@ if (!frontendOnly) {
 
 if (!backendOnly) {
   if (process.platform === "win32") {
-    spawnManaged("cmd.exe", ["/c", "npm.cmd", "run", "css:watch"], "tailwind");
+    spawnManaged("cmd.exe", ["/c", "npm.cmd", "run", "css:build"], "tailwind");
   } else {
     spawnManaged("npm", ["run", "css:watch"], "tailwind");
   }

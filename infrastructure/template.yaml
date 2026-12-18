@@ -33,6 +33,7 @@ Globals:
         ATTEMPTS_TABLE: !Ref AttemptsTable
         RESULTS_TABLE: !Ref ResultsTable
         AUDIT_LOGS_TABLE: !Ref AuditLogsTable
+        NOTICES_TABLE: !Ref NoticesTable
         AVATARS_BUCKET: !Ref AvatarsBucket
         SES_SENDER_EMAIL: !Ref SesSenderEmail
         FRONTEND_ORIGIN: !Ref FrontendOrigin
@@ -236,6 +237,16 @@ Resources:
         - { AttributeName: entityType, KeyType: HASH }
         - { AttributeName: timestampLogId, KeyType: RANGE }
 
+  NoticesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub ExamSystem-Notices-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: noticeId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: noticeId, KeyType: HASH }
+
   # =========================================================================
   # 3. API GATEWAY WITH COGNITO AUTHORIZER
   # =========================================================================
@@ -381,6 +392,23 @@ Resources:
         TeacherAnalytics: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /analytics/teacher, Method: GET } }
         ExamAnalytics: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/analytics/exams/{examId}", Method: GET } }
 
+  NoticesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: backend.notices.handler.lambda_handler
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref UsersTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref NoticesTable }
+        - Statement:
+            - Effect: Allow
+              Action: [s3:PutObject]
+              Resource: !Sub ${AvatarsBucket.Arn}/notices/*
+      Events:
+        ListNotices: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /notices, Method: GET } }
+        CreateNotice: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /notices, Method: POST } }
+        NoticeUploadUrl: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: /notices/upload-url, Method: POST } }
+        DeleteNotice: { Type: Api, Properties: { RestApiId: !Ref ExamApi, Path: "/notices/{noticeId}", Method: DELETE } }
+
   # =========================================================================
   # 5. S3 + CLOUDFRONT STATIC FRONTEND HOSTING
   # =========================================================================
@@ -420,7 +448,9 @@ Resources:
           - Effect: Allow
             Principal: '*'
             Action: s3:GetObject
-            Resource: !Sub ${AvatarsBucket.Arn}/avatars/*
+            Resource:
+              - !Sub ${AvatarsBucket.Arn}/avatars/*
+              - !Sub ${AvatarsBucket.Arn}/notices/*
 
   # CloudFront commented out until AWS account is verified for CloudFront:
   # FrontendOAC:

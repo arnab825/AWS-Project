@@ -170,6 +170,26 @@ export async function resetPassword({ email, code, newPassword }) {
   });
 }
 
+export async function changePassword({ currentPassword, newPassword }) {
+  if (!_session.accessToken) {
+    throw new Error("You must be signed in to change your password.");
+  }
+  return _cognitoCall("ChangePassword", {
+    AccessToken: _session.accessToken,
+    PreviousPassword: currentPassword,
+    ProposedPassword: newPassword,
+  });
+}
+
+export async function deleteCognitoUser() {
+  if (!_session.accessToken) {
+    throw new Error("You must be signed in to delete your account.");
+  }
+  return _cognitoCall("DeleteUser", {
+    AccessToken: _session.accessToken,
+  });
+}
+
 export async function logoutUser() {
   const accessToken = _session.accessToken;
   clearSession();
